@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191c25">
+  <title>Meridian Receivables</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Meridian workspace"><span class="mark" aria-hidden="true">M</span> meridian</a>
+    <nav aria-label="Demo views"><a href="/" id="broker-link">Broker view</a><a href="/client" id="client-link">Client view</a></nav>
+  </header>
+  <main class="workspace">
+    <section class="intro">
+      <div>
+        <p class="eyebrow" id="role-label"></p>
+        <h1>Receivables</h1>
+        <p class="subtitle" id="snapshot"></p>
+      </div>
+      <label class="button primary" id="upload-control" hidden>Upload workbook<input id="upload" type="file" accept=".xlsx"></label>
+    </section>
+    <p id="alert" class="alert" role="status" hidden></p>
+    <div id="review"></div>
+    <div class="metrics" id="metrics" aria-label="Receivables totals"></div>
+    <div id="digest"></div>
+    <section class="ledger" aria-labelledby="ledger-title">
+      <header class="section-head">
+        <div><h2 id="ledger-title">Grupo Atlântica</h2><p id="ledger-count"></p></div>
+        <div class="filters">
+          <label>Search <input id="search" type="search" placeholder="Policy, insurer, company"></label>
+          <label>Show <select id="status"><option value="">All installments</option><option value="overdue">Overdue</option><option value="upcoming">Due in the next 30 days</option><option value="credits">Credits</option><option>Open</option><option>Paid</option><option>Cancelled</option><option value="pending">Extension pending</option><option value="review">Under review</option></select></label>
+        </div>
+      </header>
+      <div class="scroll"><table>
+        <thead><tr><th>Policy / installment</th><th>Policyholder</th><th>Approved due</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="pager"><button id="prev">Previous</button><span id="page-label"></span><button id="next">Next</button></div>
+    </section>
+  </main>
+  <dialog id="case-dialog" aria-labelledby="case-title"><div id="case-content"></div></dialog>
+</body>
+</html>

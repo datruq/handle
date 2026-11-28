@@ -1,0 +1,11 @@
+*.xlsx
+*.xls
+*.xlsm
+*.pdf
+__pycache__/
+.venv/
+.meridian/
+.DS_Store
+.vercel/
+.env
+.env.*
