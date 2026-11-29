@@ -44,7 +44,7 @@ Meridian's receivables team rebuilds a weekly Excel report, filters it for each 
 5. Open **MOCK-CAR-003** and select **Compare candidate installments**. The assistant should show both plausible installments, leave the match unresolved, and suggest a question to confirm the exact installment. Use only mock notes with the assistant.
 6. To try receipt review, submit a fictitious test PDF on an open mock installment in **Client view**. Return to **Broker view** and check that the receipt is under review while payment remains open. Use a mock insurer decision if you want to try the confirmation step. Case actions change the shared demo state.
 
-The Case Assistant shares a **30-request allowance** across demo sessions for **seven days from the first request**. The server reserves a request before calling Gemini, so an upstream error also uses one. Configure the Gemini key as the Production secret `GEMINI_API_KEY`. To change the cap or window, set `CASE_ASSISTANT_MAX_REQUESTS` or `CASE_ASSISTANT_DAYS` and redeploy. A cap of `0` disables the assistant.
+The Case Assistant shares a **50-request allowance** across demo sessions for **seven days from the first request**. The server reserves a request before calling Gemini, so an upstream error also uses one. Configure the Gemini key as the Production secret `GEMINI_API_KEY`. To change the cap or window, set `CASE_ASSISTANT_MAX_REQUESTS` or `CASE_ASSISTANT_DAYS` and redeploy. A cap of `0` disables the assistant.
 
 ## Evidence and pilot success
 

@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 ASSISTANT_PATH = '/api/broker/assistant'
 MODEL = 'gemini-3.5-flash-lite'
-DEFAULT_MAX_REQUESTS = 30
+DEFAULT_MAX_REQUESTS = 50
 DEFAULT_DEMO_DAYS = 7
 MOCK_POLICIES = frozenset(('MOCK-FLT-001', 'MOCK-PRO-002', 'MOCK-CAR-003'))
 CARGO_POLICY = 'MOCK-CAR-003'
