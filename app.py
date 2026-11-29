@@ -2,34 +2,58 @@
 import hmac
 import io
 import os
+from datetime import timedelta
+from hashlib import pbkdf2_hmac
 from urllib.parse import urlsplit
 
 import psycopg
-from flask import Flask, abort, jsonify, request, send_file
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from psycopg.types.json import Jsonb
 
 from local_demo import ACTIONS, ASSETS, INPUT_ERRORS, MAX_REQUEST, VIEWS, WEB
 from local_demo import initial_state, read_attachment, update_state, view
 
-app = Flask(__name__)
-app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST
+DEMO_PASSWORD = os.environ.get('MERIDIAN_DEMO_PASSWORD', '').encode()
+DEMO_USERNAME = 'aletocar'
+DEMO_PAGES = ('/', '/client')
+
+app = Flask(__name__, template_folder=str(WEB))
+app.config.update(
+    MAX_CONTENT_LENGTH=MAX_REQUEST,
+    SESSION_COOKIE_NAME='__Host-meridian_demo',
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_REFRESH_EACH_REQUEST=False,
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+)
+if DEMO_PASSWORD:
+    app.secret_key = pbkdf2_hmac('sha256', DEMO_PASSWORD, b'meridian-review-session-v1', 600_000)
+
+
+def valid_credentials(username, password):
+    return username == DEMO_USERNAME and hmac.compare_digest(password.encode(), DEMO_PASSWORD)
 
 
 @app.before_request
 def protect_demo():
-    password = os.environ.get('MERIDIAN_DEMO_PASSWORD')
-    if not password:
+    if not DEMO_PASSWORD:
         return jsonify(error='Demo access has not been configured.'), 503
-    credentials = request.authorization
-    if (not credentials or credentials.type != 'basic' or credentials.username != 'aletocar'
-            or not hmac.compare_digest((credentials.password or '').encode(), password.encode())):
-        return jsonify(error='Sign in to open the private demo.'), 401, {
-            'WWW-Authenticate': 'Basic realm="Meridian reviewer demo", charset="UTF-8"',
-        }
+
     if request.method == 'POST':
         origin = request.headers.get('Origin')
         if origin and urlsplit(origin).netloc != request.host:
             abort(403)
+
+    if request.endpoint == 'login' or session.get('username') == DEMO_USERNAME:
+        return
+    credentials = request.authorization
+    if (credentials and credentials.type == 'basic'
+            and valid_credentials(credentials.username, credentials.password or '')):
+        return
+    if request.path in DEMO_PAGES:
+        return redirect(url_for('login', next=request.path))
+    return jsonify(error='Sign in to open the private demo.'), 401
 
 
 @app.after_request
@@ -39,6 +63,23 @@ def protect_response(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'same-origin'
     return response
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    destination = request.args.get('next')
+    if destination not in DEMO_PAGES:
+        destination = '/'
+    if session.get('username') == DEMO_USERNAME:
+        return redirect(destination)
+    if request.method == 'POST':
+        if not valid_credentials(request.form.get('username', ''), request.form.get('password', '')):
+            return render_template('login.html', destination=destination, invalid=True), 401
+        session.clear()
+        session['username'] = DEMO_USERNAME
+        session.permanent = True
+        return redirect(destination, code=303)
+    return render_template('login.html', destination=destination)
 
 
 def transact(operation, write=False):
