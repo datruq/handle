@@ -21,7 +21,7 @@ def protect_demo():
     if not password:
         return jsonify(error='Demo access has not been configured.'), 503
     credentials = request.authorization
-    if (not credentials or credentials.type != 'basic' or credentials.username != 'reviewer'
+    if (not credentials or credentials.type != 'basic' or credentials.username != 'aletocar'
             or not hmac.compare_digest((credentials.password or '').encode(), password.encode())):
         return jsonify(error='Sign in to open the private demo.'), 401, {
             'WWW-Authenticate': 'Basic realm="Meridian reviewer demo", charset="UTF-8"',

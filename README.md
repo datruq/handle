@@ -99,7 +99,7 @@ This is a local, single-client prototype with a demo role switch. It binds to lo
 
 Import the private `datruq/handle` repository from its `main` branch with root directory `./`. The repository sets the Flask preset in `vercel.json`. Use the default build settings.
 
-- Set `MERIDIAN_DEMO_PASSWORD` in the Vercel environment and sign in to the deployed demo as `reviewer`. The password protects the entire preview, including the API and PDF attachments. Anyone with this reviewer password can switch between both demo roles.
+- Set `MERIDIAN_DEMO_PASSWORD` in the Vercel environment and sign in to the deployed demo as `aletocar`. The password protects the entire preview, including the API and PDF attachments. Anyone with this reviewer password can switch between both demo roles.
 - Connect a Postgres database from **Storage**. Supply its connection string as `DATABASE_URL` or `POSTGRES_URL` in the same environment. The app creates its demo table on first use and stores each update in a transaction. Redeploy after adding or changing environment variables.
 - After deployment, upload and publish November 2 from **Broker view**, then upload November 9 and leave it staged for the demo. The repository contains no workbook or PDF fixtures. Use only fictitious data and test PDFs.
 
