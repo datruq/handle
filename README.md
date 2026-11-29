@@ -16,9 +16,23 @@ Meridian's receivables team rebuilds a weekly Excel report, filters it for each 
 - **Cover an open case.** The broker sees the approved due date and protocol, requested date, client's reason, latest recorded insurer follow-up, owner, and next action. The app keeps pending dates separate from approved dates. The 8 a.m. digest preview includes owners for cases that need attention.
 - **Handle receipts and payment slips.** A client can attach a receipt to an installment and request a replacement payment slip. A newly submitted receipt stays under review until the broker records the insurer's decision. The broker can record a partial payment or flag a receipt for the wrong installment. Insurer contact still happens in the portals and by email.
 
-### Where automation helps
+### Workbook validation and publishing
 
-The demo compares workbook rows by insurer, policy, endorsement, and installment, and flags exceptions for broker review. In an ambiguous cargo dispute, a client might correct the company name and leave two plausible installments, with no policy number in the message. The broker should confirm the exact installment before changing the amount or attaching the dispute to a row. The workbook comparison uses explicit rules, and the broker makes case decisions.
+| Situation | What the demo does |
+| --- | --- |
+| Unrelated Excel file or incomplete template | Rejects a workbook that lacks the `Receivables` sheet, a valid `Snapshot: DD/MM/YYYY` date on row 2, or the required headers on row 4. Column order can change. Blank rows and the `TOTAL` row are skipped. A rejected upload leaves both the published and staged workbooks in place. |
+| Older or replacement workbook | Rejects a snapshot older than the published one. A workbook that passes the file checks and has the same date or a later one replaces the staged upload. The client ledger keeps its published values until a broker selects **Publish update**. |
+| Duplicate or inconsistent row | Matches installments by insurer, policy, endorsement, and installment number. Holds duplicate keys, invalid or missing identity fields, unknown payment statuses, unreadable BRL amounts, and inconsistent dates. The current due date must match the extension when supplied, otherwise the original date. An extension earlier than the original date is held. |
+| Existing installment changes owner | Holds a known installment when the group or policyholder tax ID changes, so the broker can verify ownership before a different group sees it. |
+| Plausible but wrong value | A valid-looking amount or status can pass validation. For a matching installment, the review shows before-and-after values for amount, payment status, and current due date. The broker checks the source and decides whether to publish. The demo also permits publishing a staged workbook with zero accepted rows. |
+| Previously open overdue installment disappears | Flags it under **Missing overdue installments**. After publication, a known held or missing installment can remain visible with its last accepted values and an **Under review** label. Absence from the workbook leaves payment and cancellation unverified. |
+
+### Ledger filters and decisions
+
+- **Client scope and balances.** The ledger shows the demo group's published installments. Client view excludes internal follow-ups and ownership history. Overdue and upcoming totals use positive, open installments that are clear of workbook review. Overdue means before the demo date, and upcoming covers that date through 30 days out. Open negative amounts appear separately as credits. An open installment with a receipt awaiting verification still counts toward the relevant balance.
+- **Payment evidence.** A submitted receipt leaves payment unconfirmed. The broker records full insurer confirmation, partial payment, or wrong installment. Full confirmation changes the displayed status to **Paid**. A published workbook can also report an installment as paid. The client can have one receipt awaiting review and one outstanding replacement slip request per installment.
+- **Extensions and follow-up.** One extension request can be pending per installment. The requested date must be after the effective approved due date. A broker records an approval or decline with a new insurer protocol. A pending request leaves the approved date in effect. The digest preview flags follow-up after four days without a recorded request or follow-up, and escalates an open pending case when the approved date is within three calendar days.
+- **Ambiguous disputes.** If a cargo dispute names a company but leaves two plausible installments and gives no policy number, the broker confirms the exact installment before changing the amount or attaching a case. The app uses explicit workbook rules and keeps insurer verification with the broker.
 
 ## What aletocar should test
 
