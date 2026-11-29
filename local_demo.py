@@ -13,6 +13,8 @@ from zipfile import BadZipFile
 
 from openpyxl.utils.exceptions import InvalidFileException
 
+from case_assistant import ASSISTANT_PATH, CARGO_MESSAGE, CARGO_POLICY, MOCK_POLICIES
+from case_assistant import AssistantLimitReached, AssistantUnavailable, ask_assistant, reserve_assistant_request
 from receivables import installment_key, parse, prepare
 
 CLIENT = 'grupo atlantica'
@@ -167,9 +169,12 @@ def view(state, role):
                     public_row['status'] = 'Paid'
             if broker:
                 public_row['changes'] = live['changes'].get(key, [])
+                if row['policy'] in MOCK_POLICIES:
+                    public_row['assistant'] = 'cargo' if row['policy'] == CARGO_POLICY else 'case'
             result['rows'].append(public_row)
     if broker:
         result['brokerOwners'] = BROKER_OWNERS
+        result['assistantSample'] = CARGO_MESSAGE
         staged = state['staged']
         if staged:
             changed = [
@@ -319,20 +324,33 @@ class App(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ACTIONS:
+        if path not in ACTIONS and path != ASSISTANT_PATH:
             self.reply(404, {'error': 'Action not found.'})
             return
         origin = self.headers.get('Origin')
         if origin and urlsplit(origin).netloc != self.headers.get('Host'):
             self.reply(403, {'error': 'Use the demo from its own address.'})
             return
-        state = deepcopy(self.server.state)
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= MAX_REQUEST:
                 raise ValueError('Send a file or request under 4 MB.')
-            update_state(state, path, self.rfile.read(length))
+            data = self.rfile.read(length)
+            state = deepcopy(self.server.state)
+            if path == ASSISTANT_PATH:
+                context = reserve_assistant_request(state, view(state, 'broker'), json.loads(data))
+                save_state(self.server.storage, state)
+                self.server.state = state
+                self.reply(200, ask_assistant(context))
+                return
+            update_state(state, path, data)
             save_state(self.server.storage, state)
+        except AssistantLimitReached as error:
+            self.reply(429, {'error': str(error)})
+            return
+        except AssistantUnavailable:
+            self.reply(503, {'error': 'Case Assistant is unavailable right now. Try again shortly.'})
+            return
         except INPUT_ERRORS as error:
             self.reply(400, {'error': str(error)})
             return

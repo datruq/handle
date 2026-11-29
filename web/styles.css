@@ -89,6 +89,16 @@ dialog::backdrop { background: #0b0e16bd; }
 .handoff { display: grid; gap: .65rem; padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; }
 .handoff dt { font-weight: 650; }
 .handoff dd { margin: .25rem 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.assistant { margin: 1rem 0 1.4rem; padding: .9rem; border: 1px solid var(--line); border-radius: .6rem; }
+.assistant h3, .assistant h4 { margin: 0 0 .45rem; }
+.assistant > p, .assistant-review { color: var(--muted); font-size: .875rem; }
+.assistant-sample { border-left: 2px solid var(--line); padding: .2rem 0 .2rem .65rem; }
+.assistant-actions, .assistant-sources { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
+.assistant-result { border-top: 1px solid var(--line); margin-top: .7rem; padding-top: .65rem; }
+.assistant-section { margin-top: .85rem; }
+.assistant-section p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-source { color: var(--lime); font-size: .8rem; min-height: 2rem; padding: .25rem .55rem; }
+.timeline li:focus, .case-summary:focus { outline: 2px solid var(--lime); outline-offset: 2px; }
 .owner { color: var(--lime); }
 .notice { margin: 1rem 0; }
 .timeline { list-style: none; padding: 0; margin: 0 0 1rem; }

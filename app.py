@@ -10,6 +10,8 @@ import psycopg
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from psycopg.types.json import Jsonb
 
+from case_assistant import ASSISTANT_PATH, AssistantLimitReached, AssistantUnavailable
+from case_assistant import ask_assistant, reserve_assistant_request
 from local_demo import ACTIONS, ASSETS, INPUT_ERRORS, MAX_REQUEST, VIEWS, WEB
 from local_demo import initial_state, read_attachment, update_state, view
 
@@ -126,6 +128,20 @@ def ledger(role):
     if request.path not in VIEWS:
         abort(404)
     return transact(lambda state: jsonify(view(state, role)))
+
+
+@app.post(ASSISTANT_PATH)
+def run_case_assistant():
+    def reserve(state):
+        return reserve_assistant_request(state, view(state, 'broker'), request.get_json(silent=True))
+
+    try:
+        context = transact(reserve, write=True)
+        return jsonify(ask_assistant(context)) if isinstance(context, dict) else context
+    except AssistantLimitReached as error:
+        return jsonify(error=str(error)), 429
+    except AssistantUnavailable:
+        return jsonify(error='Case Assistant is unavailable right now. Try again shortly.'), 503
 
 
 @app.post('/api/<role>/<action>')

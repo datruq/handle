@@ -27,6 +27,7 @@ const pageSize = 12;
 async function api(path = '', data) {
   const response = await fetch('/api/' + role + path, data === undefined ? {} : {
     method: 'POST',
+    headers: data instanceof File ? undefined : { 'Content-Type': 'application/json' },
     body: data instanceof File ? data : JSON.stringify(data),
   });
   const result = await response.json();
@@ -220,6 +221,68 @@ function extensionHandoff(item) {
       '<div><dt>' + safe(label) + '</dt><dd>' + safe(value) + '</dd></div>').join('') + '</dl></section>';
 }
 
+function assistantPanel(row) {
+  if (!broker || !row.assistant) return '';
+  const cargo = row.assistant === 'cargo'
+    ? '<p class="assistant-sample"><strong>Sample client message</strong> ' + safe(state.assistantSample) + '</p>' : '';
+  return '<section class="assistant" id="case-assistant" aria-labelledby="assistant-title">' +
+    '<h3 id="assistant-title">Case Assistant</h3><p>Use mock case notes. Attachments stay out of the AI request.</p>' +
+    cargo + '<div class="assistant-actions"><button type="button" data-assistant-action="brief">Brief me</button>' +
+    '<button type="button" data-assistant-action="draft">Draft a client update</button>' +
+    (cargo ? '<button type="button" data-assistant-action="cargo">Compare candidate installments</button>' : '') +
+    '</div><p class="assistant-status" role="status" hidden></p><div class="assistant-result" hidden></div></section>';
+}
+
+async function runAssistant(panel, row, history, action) {
+  const status = panel.querySelector('.assistant-status');
+  const output = panel.querySelector('.assistant-result');
+  const buttons = panel.querySelectorAll('[data-assistant-action]');
+  buttons.forEach(button => { button.disabled = true; });
+  panel.setAttribute('aria-busy', 'true');
+  output.hidden = true;
+  status.hidden = false;
+  status.textContent = 'Preparing your response…';
+  try {
+    const response = await api('/assistant', { key: row.key, action });
+    if (!panel.isConnected) return;
+    const labels = {
+      client_facts: 'What you can tell the client', next_action: 'Next action', verify: 'What still needs verification',
+      message: 'Draft client update', comparison: 'Why the match is unresolved', clarifying_question: 'Question to ask',
+    };
+    const sources = new Map(response.evidence.map(source => [source.id, source]));
+    const citation = source => {
+      const event = history[source.event];
+      const label = event ? titles[event.type] + ' · ' + date(event.on) : source.label;
+      return '<button type="button" class="assistant-source" data-source="' + safe(source.id) + '">' +
+        safe(label) + '</button>';
+    };
+    output.innerHTML = '<p class="assistant-review">AI-generated · Review against the case before using.</p>' +
+      (action === 'cargo' ? '<h4>Candidate installments</h4><div class="assistant-sources">' +
+        response.evidence.map(citation).join('') + '</div>' : '') +
+      response.sections.map(section => '<div class="assistant-section"><h4>' + safe(labels[section.id]) + '</h4><p>' +
+        safe(section.text) + '</p><div class="assistant-sources">' +
+        section.sources.map(id => citation(sources.get(id))).join('') + '</div></div>').join('');
+    output.onclick = event => {
+      const button = event.target.closest('[data-source]');
+      if (!button) return;
+      const source = sources.get(button.dataset.source);
+      if (source.caseKey && source.caseKey !== row.key) {
+        openCase(source.caseKey);
+        return;
+      }
+      const target = source.event === undefined ? el('case-ledger-source') : el('case-event-' + source.event);
+      target?.focus();
+    };
+    output.hidden = false;
+    status.textContent = response.remaining + ' shared demo requests left.';
+  } catch (error) {
+    if (panel.isConnected) status.textContent = error.message;
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+    panel.removeAttribute('aria-busy');
+  }
+}
+
 function openCase(key) {
   selected = key;
   const row = state.rows.find(entry => entry.key === key);
@@ -233,17 +296,20 @@ function openCase(key) {
   el('case-content').innerHTML = '<div class="case-head"><div><p class="eyebrow">' + safe(row.insurer) +
     '</p><h2 id="case-title">' + safe(row.policy) + '</h2><p>' + safe(row.company) +
     ' · ' + (row.installment === 0 ? 'Single payment' : 'Installment ' + row.installment) +
+    ' · ' + safe(money(row.amount)) + ' · ' + safe(row.status) +
     '</p></div><button id="close-case" aria-label="Close case">Close</button></div>' +
     (row.underReview ? '<p class="notice">Under review · Showing the last published installment values.</p>' : '') +
     (broker ? '<p class="owner">Owner: ' + safe(owner) +
      (item.attention ? ' · <strong>' + safe(item.attention) + '</strong>' : '') + '</p>' : '') +
-    '<div class="case-summary"><div><span>Approved due date</span><strong>' + safe(date(row.due)) +
+    '<div class="case-summary" id="case-ledger-source" tabindex="-1"><div><span>Approved due date</span><strong>' + safe(date(row.due)) +
     '</strong>' + (protocol ? '<small>Protocol ' + safe(protocol) + '</small>' : '') +
     '</div><div><span>Requested date</span>' + pending + '</div><div><span>Documented approvals</span><strong>' +
     (item.approvals || 0) + '</strong><small>Total extension history requires insurer confirmation</small></div></div>' +
     (broker ? extensionHandoff(item) : '') +
-    '<h3>Installment history</h3><ol class="timeline">' + (history.length ? history.map(event =>
-      '<li><div><strong>' + safe(titles[event.type]) + '</strong><small>' + safe(event.by) + ' · ' + safe(date(event.on)) +
+    assistantPanel(row) +
+    '<h3>Installment history</h3><ol class="timeline">' + (history.length ? history.map((event, index) =>
+      '<li id="case-event-' + index + '" tabindex="-1"><div><strong>' + safe(titles[event.type]) + '</strong><small>' +
+      safe(event.by) + ' · ' + safe(date(event.on)) +
       '</small></div>' + (event.date ? '<p>' + safe(date(event.date)) + '</p>' : '') +
       (event.text ? '<p>' + safe(event.text) + '</p>' : '') + (event.protocol ? '<small>Protocol ' + safe(event.protocol) +
        '</small>' : '') + (event.attachment ? '<a download="' + safe(event.filename) + '" href="' +
@@ -264,6 +330,11 @@ function openCase(key) {
   el('close-case').onclick = () => dialog.close();
   el('case-action').onchange = syncFields;
   el('case-form').onsubmit = saveCase;
+  const assistant = el('case-assistant');
+  if (assistant) assistant.onclick = event => {
+    const button = event.target.closest('[data-assistant-action]');
+    if (button && !button.disabled) runAssistant(assistant, row, history, button.dataset.assistantAction);
+  };
   syncFields();
 }
 
