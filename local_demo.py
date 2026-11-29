@@ -5,7 +5,7 @@ import io
 import json
 import os
 from copy import deepcopy
-from datetime import date
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
@@ -18,6 +18,8 @@ from receivables import installment_key, parse, prepare
 CLIENT = 'grupo atlantica'
 TODAY = date(2026, 11, 9)
 FLEET = installment_key('Aurora Seguros', '01.18.0004471', 0, 5)
+MOCK_FLEET = installment_key('Seguradora Ipê Exemplo', 'MOCK-FLT-001', 0, 5)
+BROKER_OWNERS = ('Júlia Martins', 'Rafael', 'Tatiane', 'Alex Moraes')
 WEB = Path(__file__).with_name('web')
 CLIENT_FIELDS = ('key', 'company', 'insurer', 'line', 'policy', 'endorsement', 'installment', 'status', 'amount', 'due')
 VIEWS = ('/api/client', '/api/broker')
@@ -50,6 +52,20 @@ def initial_state():
     return {'published': None, 'staged': None, 'cases': {FLEET: seed_case()}}
 
 
+def mock_fleet_case():
+    return {
+        'group': CLIENT, 'owner': BROKER_OWNERS[0],
+        'history': [
+            {'type': 'approved', 'on': '2026-10-27', 'by': BROKER_OWNERS[0], 'date': '2026-11-15',
+             'protocol': 'MOCK-IPE-001', 'text': 'Ipê Exemplo approved an extension through 15 November.'},
+            {'type': 'request', 'on': '2026-11-05', 'by': 'Carlos Mendes', 'date': '2026-11-30',
+             'text': 'Funds clear on 25 November, so we need until 30 November to pay.'},
+            {'type': 'followup', 'on': '2026-11-05', 'by': BROKER_OWNERS[0],
+             'text': 'Asked Ipê Exemplo to extend installment 5 to 30 November because funds clear on 25 November.'},
+        ],
+    }
+
+
 def case_summary(case, row, today=TODAY):
     decisions = [event for event in case['history'] if event['type'] in ('request', 'approved', 'declined')]
     last = decisions[-1] if decisions else None
@@ -80,6 +96,27 @@ def case_summary(case, row, today=TODAY):
     }
 
 
+def extension_handoff(case, summary, row):
+    history = case['history']
+    approval = next((event for event in reversed(history) if event['type'] == 'approved'), {})
+    handoff = {'protocol': approval.get('protocol') if approval.get('date') == summary['due'] else None}
+    if row['status'] != 'Open' or not summary['pending'] or summary['receipt'] == 'receipt_confirmed':
+        return handoff
+
+    reason = followup = None
+    for event in reversed(history):
+        if event['type'] == 'request':
+            reason = event.get('text') if event['by'] == 'Carlos Mendes' else None
+            break
+        if event['type'] == 'followup' and followup is None:
+            followup = {'text': event['text'], 'on': event['on']}
+    handoff.update(
+        reason=reason, followup=followup,
+        escalateOn=(date.fromisoformat(summary['due']) - timedelta(days=3)).isoformat(),
+    )
+    return handoff
+
+
 def public_ledger(snapshot, cases):
     rows = dict(snapshot['rows'])
     uncertain = {row['key'] for row in snapshot['held'] + snapshot['missing']}
@@ -96,12 +133,13 @@ def view(state, role):
     live = state['published']
     result = {'published': live['date'] if live else None, 'today': TODAY.isoformat(), 'rows': [], 'cases': {}}
     if live:
+        cases = {MOCK_FLEET: mock_fleet_case(), **state['cases']}
         today = max(TODAY, date.fromisoformat(live['date']))
         result['today'] = today.isoformat()
-        for key, row in public_ledger(live, state['cases']).items():
+        for key, row in public_ledger(live, cases).items():
             if row['group'] != CLIENT:
                 continue
-            case = state['cases'].get(key)
+            case = cases.get(key)
             public_row = {field: row[field] for field in CLIENT_FIELDS}
             public_row['underReview'] = row.get('underReview', False)
             if case and case['group'] == CLIENT:
@@ -120,6 +158,8 @@ def view(state, role):
                 }
                 if broker:
                     result['cases'][key]['owner'] = case['owner']
+                    if summary['approvals'] or summary['pending']:
+                        result['cases'][key]['extensionHandoff'] = extension_handoff(case, summary, row)
                 else:
                     result['cases'][key].pop('attention')
                 public_row['due'] = summary['due']
@@ -129,6 +169,7 @@ def view(state, role):
                 public_row['changes'] = live['changes'].get(key, [])
             result['rows'].append(public_row)
     if broker:
+        result['brokerOwners'] = BROKER_OWNERS
         staged = state['staged']
         if staged:
             changed = [
@@ -148,10 +189,11 @@ def view(state, role):
 def case_action(state, role, body):
     key = body.get('key')
     live = state['published']
-    row = public_ledger(live, state['cases']).get(key) if live else None
+    cases = {MOCK_FLEET: mock_fleet_case(), **state['cases']}
+    row = public_ledger(live, cases).get(key) if live else None
     if not row or row['group'] != CLIENT:
         raise ValueError('Installment is unavailable.')
-    case = state['cases'].setdefault(key, {'group': CLIENT, 'owner': 'Júlia Martins', 'history': []})
+    case = cases.get(key) or {'group': CLIENT, 'owner': BROKER_OWNERS[0], 'history': []}
     if case['group'] != CLIENT:
         raise ValueError('Installment ownership needs review.')
     action = body.get('action')
@@ -206,7 +248,10 @@ def case_action(state, role, body):
         event['pdf'] = encoded
         event['filename'] = 'payment-receipt.pdf' if action == 'receipt' else 'payment-slip.pdf'
     if action == 'handoff':
-        new_owner = 'Alex Moraes' if case['owner'] == 'Júlia Martins' else 'Júlia Martins'
+        default_owner = BROKER_OWNERS[3] if case['owner'] == BROKER_OWNERS[0] else BROKER_OWNERS[0]
+        new_owner = body.get('owner', default_owner)
+        if new_owner not in BROKER_OWNERS or new_owner == case['owner']:
+            raise ValueError('Choose a different broker to take ownership.')
         case['owner'] = new_owner
         event['text'] = f'Assigned to {new_owner}.'
     if action in ('message', 'followup') and not text:
@@ -214,6 +259,7 @@ def case_action(state, role, body):
     if len(text) > 2000:
         raise ValueError('Messages are limited to 2,000 characters.')
     case['history'].append(event)
+    state['cases'][key] = case
 
 
 def update_state(state, path, data):

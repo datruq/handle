@@ -111,7 +111,8 @@ function digest() {
     if (row.status === 'Open' && !row.underReview && row.amount > 0 && row.due === state.today) labels.push('Due today');
     if (!labels.length) return [];
     return '<li><button class="row-link" data-key="' + safe(row.key) + '">' + safe(row.policy) + '</button>' +
-      ' · ' + safe(row.company) + ' · ' + safe(labels.join(', ')) + '</li>';
+      ' · ' + safe(row.company) + ' · ' + safe(labels.join(', ')) +
+      (item?.owner ? ' · Owner: ' + safe(item.owner) : '') + '</li>';
   });
   return '<details class="digest"><summary>8 a.m. team digest preview</summary><p>' + safe(date(state.today)) +
     ' · Brasília time · Preview only</p>' + (items.length ? '<ul>' + items.join('') + '</ul>' :
@@ -199,12 +200,34 @@ function actions(row, item) {
   return allowed;
 }
 
+function extensionHandoff(item) {
+  const handoff = item.extensionHandoff;
+  if (!handoff?.escalateOn) return '';
+  const next = {
+    'Follow up today': 'Follow up with the insurer today.',
+    'Escalate to Alex': 'Escalate to Alex today.',
+  }[item.attention] || 'Check for an insurer response.';
+  const entries = [
+    ['Why the client requested it', handoff.reason || 'Client reason is unrecorded. Check the client thread.'],
+    ['What we asked the insurer', handoff.followup
+      ? date(handoff.followup.on) + ' · ' + handoff.followup.text
+      : 'Request details are unrecorded. Check the outgoing message or insurer portal.'],
+    ['Next action', item.attention === 'Escalate to Alex' ? next :
+      next + ' If still pending, escalate on ' + date(handoff.escalateOn) + '.'],
+  ];
+  return '<section aria-labelledby="handoff-title"><h3 id="handoff-title">Extension handoff</h3>' +
+    '<dl class="handoff">' + entries.map(([label, value]) =>
+      '<div><dt>' + safe(label) + '</dt><dd>' + safe(value) + '</dd></div>').join('') + '</dl></section>';
+}
+
 function openCase(key) {
   selected = key;
   const row = state.rows.find(entry => entry.key === key);
   if (!row) return;
   const item = state.cases[key] || {};
   const history = item.history || [];
+  const owner = item.owner || 'Júlia Martins';
+  const protocol = item.extensionHandoff?.protocol;
   const pending = item.pending ? '<strong>' + safe(date(item.pending)) + '</strong><small>Awaiting insurer decision</small>' :
     '<strong>None pending</strong>';
   el('case-content').innerHTML = '<div class="case-head"><div><p class="eyebrow">' + safe(row.insurer) +
@@ -212,11 +235,13 @@ function openCase(key) {
     ' · ' + (row.installment === 0 ? 'Single payment' : 'Installment ' + row.installment) +
     '</p></div><button id="close-case" aria-label="Close case">Close</button></div>' +
     (row.underReview ? '<p class="notice">Under review · Showing the last published installment values.</p>' : '') +
-    (broker ? '<p class="owner">' + safe(item.owner || 'Júlia Martins') +
+    (broker ? '<p class="owner">Owner: ' + safe(owner) +
      (item.attention ? ' · <strong>' + safe(item.attention) + '</strong>' : '') + '</p>' : '') +
     '<div class="case-summary"><div><span>Approved due date</span><strong>' + safe(date(row.due)) +
-    '</strong></div><div><span>Requested date</span>' + pending + '</div><div><span>Documented approvals</span><strong>' +
-    (item.approvals || 0) + '</strong><small>Earlier history may be incomplete</small></div></div>' +
+    '</strong>' + (protocol ? '<small>Protocol ' + safe(protocol) + '</small>' : '') +
+    '</div><div><span>Requested date</span>' + pending + '</div><div><span>Documented approvals</span><strong>' +
+    (item.approvals || 0) + '</strong><small>Total extension history requires insurer confirmation</small></div></div>' +
+    (broker ? extensionHandoff(item) : '') +
     '<h3>Installment history</h3><ol class="timeline">' + (history.length ? history.map(event =>
       '<li><div><strong>' + safe(titles[event.type]) + '</strong><small>' + safe(event.by) + ' · ' + safe(date(event.on)) +
       '</small></div>' + (event.date ? '<p>' + safe(date(event.date)) + '</p>' : '') +
@@ -229,7 +254,10 @@ function openCase(key) {
     '</select></label><label id="date-field" hidden>Extension date <input id="case-date" type="date"></label>' +
     '<label id="protocol-field" hidden>Insurer protocol <input id="protocol" maxlength="200"></label>' +
     '<label id="pdf-field" hidden>PDF attachment <input id="case-pdf" type="file" accept="application/pdf,.pdf"></label>' +
-    '<label>Details <textarea id="case-text" rows="2" maxlength="2000"></textarea></label>' +
+    (broker ? '<label id="owner-field" hidden>New owner <select id="case-owner"><option value="">Choose a broker</option>' +
+      state.brokerOwners.filter(name => name !== owner).map(name =>
+        '<option value="' + safe(name) + '">' + safe(name) + '</option>').join('') + '</select></label>' : '') +
+    '<label id="text-field"><span id="case-text-label">Details</span> <textarea id="case-text" rows="2" maxlength="2000"></textarea></label>' +
     '<p id="case-error" role="alert" class="case-error"></p><button class="primary" id="save-case" type="submit">Save activity</button></form>';
   const dialog = el('case-dialog');
   if (!dialog.open) dialog.showModal();
@@ -244,6 +272,16 @@ function syncFields() {
   el('date-field').hidden = !['request', 'approved'].includes(action);
   el('protocol-field').hidden = !['approved', 'declined'].includes(action);
   el('pdf-field').hidden = !['receipt', 'slip_ready'].includes(action);
+  if (broker) {
+    el('owner-field').hidden = action !== 'handoff';
+    el('case-owner').required = action === 'handoff';
+  }
+  el('text-field').hidden = action === 'handoff';
+  el('case-text').required = action === 'followup';
+  el('case-text-label').textContent = {
+    followup: 'What did you ask the insurer?',
+    request: 'Why are you requesting an extension?',
+  }[action] || 'Details';
 }
 
 async function saveCase(event) {
@@ -254,6 +292,7 @@ async function saveCase(event) {
     const action = el('case-action').value;
     const file = el('case-pdf').files[0];
     const payload = { key: selected, action, text: el('case-text').value, date: el('case-date').value, protocol: el('protocol').value };
+    if (action === 'handoff') payload.owner = el('case-owner').value;
     if (['receipt', 'slip_ready'].includes(action)) {
       if (!file || file.size > 2_000_000) throw new Error('Select a PDF under 2 MB.');
       payload.pdf = await new Promise((resolve, reject) => {
