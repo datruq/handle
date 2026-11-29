@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191c25">
-  <title>Acceso a la demo · Meridian</title>
+  <title>Demo sign-in · Meridian</title>
   <style>
     :root {
       color-scheme: dark;
@@ -31,21 +31,22 @@
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .error { margin: 0; color: #ffcf9a; font-size: .9rem; }
     footer { margin-top: 1.3rem; text-align: center; color: var(--muted); font-size: .85rem; }
+    footer a { color: var(--accent); text-underline-offset: .15em; }
   </style>
 </head>
 <body>
   <main>
     <section class="panel" aria-labelledby="welcome">
       <p class="brand"><span class="mark" aria-hidden="true">M</span> meridian</p>
-      <h1 id="welcome">Hola Alejandro, bienvenido a la demo</h1>
+      <h1 id="welcome">Hi Alejandro welcome to the Demo.</h1>
       <form action="{{ url_for('login', next=destination) }}" method="post">
-        <label>Usuario<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
-        {% if invalid %}<p class="error" role="alert">El usuario o la contraseña son incorrectos.</p>{% endif %}
-        <button type="submit">Entrar a la demo</button>
+        <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        {% if invalid %}<p class="error" role="alert">The username or password is incorrect.</p>{% endif %}
+        <button type="submit">Enter the demo</button>
       </form>
     </section>
-    <footer>Desarrollado por Datruq para Handle</footer>
+    <footer>Developed by <a href="https://github.com/datruq">Datruq</a> to Handle.</footer>
   </main>
 </body>
 </html>
