@@ -27,9 +27,19 @@ The demo compares workbook rows by insurer, policy, endorsement, and installment
 3. In **Broker view**, open **MOCK-FLT-001, installment 5**. In the starting state, **15 November** is approved and **30 November** is pending. Find the client's reason, what Júlia asked the insurer, and when to follow up or escalate. To try the handoff, select **Transfer ownership**, choose **Rafael**, and check the owner in the **8 a.m. team digest preview**. Use **Log insurer follow-up** to record a sample request while the case is pending.
 4. To try receipt review, submit a fictitious test PDF on an open mock installment in **Client view**. Return to **Broker view** and check that the receipt is under review while payment remains open. Use a mock insurer decision if you want to try the confirmation step. Case actions change the shared demo state.
 
-## How this could improve the team
+## Evidence and pilot success
 
-**Verified workbook changes and handoff.** We compared the original snapshots locally for payment status and due-date changes. The hosted mock comparison produced three changed or new installments, one held row, and one missing overdue installment. The staged update stayed out of the client ledger, and the published data persisted across browser sessions. Alex confirmed what a covering broker needs for the fleet handoff. Local checks verified that the installment shows the approved date, pending request, client context, and latest insurer follow-up, and that ownership can transfer to Rafael.
+**Observed workbook changes.** The original November 2 workbook had **1,452** installment rows and the November 9 workbook had **1,467**. The chart shows changes among the **1,342** installment keys with exactly one row in each workbook. An installment can appear in both a payment status category and the due-date category.
+
+```mermaid
+xychart-beta horizontal
+    title "Observed changes from November 2 to November 9"
+    x-axis ["Open to paid (53)", "Open to cancelled (6)", "Current due date changed (43)"]
+    y-axis "Installments" 0 --> 60
+    bar [53, 6, 43]
+```
+
+**Verified demo and handoff.** The hosted mock comparison produced three changed or new installments, one held row, and one missing overdue installment. The staged update stayed out of the client ledger, and the published data persisted across browser sessions. Alex confirmed what a covering broker needs for the fleet handoff. Local checks verified that the installment shows the approved date, pending request, client context, and latest insurer follow-up, and that ownership can transfer to Rafael.
 
 **Illustrative weekly time savings.** Alex estimates the current compiling, filtering, and emailing workflow takes about two days per week. Assuming eight hours per day, that is roughly **16 team hours**. If a pilot brings that same workload to **6 hours**, the team saves **10 hours per week**, about **63%**. The six-hour figure is a pilot target.
 
