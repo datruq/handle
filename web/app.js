@@ -226,7 +226,8 @@ function assistantPanel(row) {
   const cargo = row.assistant === 'cargo'
     ? '<p class="assistant-sample"><strong>Sample client message</strong> ' + safe(state.assistantSample) + '</p>' : '';
   return '<section class="assistant" id="case-assistant" aria-labelledby="assistant-title">' +
-    '<h3 id="assistant-title">Case Assistant</h3><p>Use mock case notes. Attachments stay out of the AI request.</p>' +
+    '<div class="assistant-heading"><h3 id="assistant-title">Case Assistant</h3><span class="agent-pill">Agent</span></div>' +
+    '<p>Use mock case notes. Attachments stay out of the AI request.</p>' +
     cargo + '<div class="assistant-actions"><button type="button" data-assistant-action="brief">Brief me</button>' +
     '<button type="button" data-assistant-action="draft">Draft a client update</button>' +
     (cargo ? '<button type="button" data-assistant-action="cargo">Compare candidate installments</button>' : '') +
