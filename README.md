@@ -35,9 +35,9 @@ Meridian's receivables team rebuilds a weekly Excel report, filters it for each 
 - **Extensions and follow-up.** One extension request can be pending per installment. The requested date must be after the effective approved due date. A broker records an approval or decline with a new insurer protocol. A pending request leaves the approved date in effect. The digest preview flags follow-up after four days without a recorded request or follow-up, and escalates an open pending case when the approved date is within three calendar days.
 - **Ambiguous disputes.** If a cargo dispute names a company but leaves two plausible installments and gives no policy number, the broker confirms the exact installment before changing the amount or attaching a case. The app uses explicit workbook rules and keeps insurer verification with the broker.
 
-## What aletocar should test
+## What to test
 
-1. Open the [hosted demo](https://handle-ruddy.vercel.app) and sign in as `aletocar` with the password provided privately.
+1. Use the shared credentials to sign in. [Open the hosted demo](https://handle-ruddy.vercel.app)
 2. In **Broker view**, expand the three sections under **Review workbook before publishing**. The demo starts with the November 2 mock workbook published and the November 9 update staged. Expect **3 changed or new installments, 1 held row, and 1 missing overdue installment**. Leave the update staged, then switch to **Client view** and check that it still shows the November 2 ledger. If a prior reviewer has already published the update, open **Published workbook exceptions**.
 3. In **Broker view**, open **MOCK-FLT-001, installment 5**. In the starting state, **15 November** is approved and **30 November** is pending. Find the client's reason, what Júlia asked the insurer, and when to follow up or escalate. To try the handoff, select **Transfer ownership**, choose **Rafael**, and check the owner in the **8 a.m. team digest preview**. Use **Log insurer follow-up** to record a sample request while the case is pending.
 4. On that same fleet installment, select **Case Assistant → Brief me** and follow an evidence link. Check that it keeps the approved date and pending request distinct and tells you what still needs verification. Then select **Draft a client update** and review the draft.
